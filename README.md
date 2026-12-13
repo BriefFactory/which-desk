@@ -15,6 +15,8 @@ Built by Brief Factory. MIT license.
 
 Partner desks need a Cloudflare Pages deploy from `partners/*` when those URLs are not live yet.
 
+First-time **GitHub Pages** on this repo: in GitHub **Settings → Pages**, set source to **GitHub Actions**. After that, pushes to `main` run the deploy workflow and publish the `site/` folder at `/which-desk/` on the org site (for example `https://brieffactory.github.io/which-desk/`).
+
 ## Run locally
 
 Requires Node.js 22+.

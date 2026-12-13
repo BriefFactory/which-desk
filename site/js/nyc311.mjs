@@ -5,7 +5,7 @@ let snapshotPromise;
 
 async function loadSnapshot() {
   if (!snapshotPromise) {
-    const url = new URL("../data/nyc311-snapshot.json", siteBaseUrl()).href;
+    const url = new URL("data/nyc311-snapshot.json", siteBaseUrl()).href;
     snapshotPromise = fetch(url).then(async (r) => {
       if (!r.ok) throw new Error(`Snapshot missing (${r.status})`);
       return r.json();

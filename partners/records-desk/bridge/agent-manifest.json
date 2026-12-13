@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "records_desk"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "brand": "Tenant records desk",
+  "networks": [
+    {
+      "name": "records_desk",
+      "front_man": "records_agent",
+      "hocon": "./records_desk.network.json",
+      "description": "Fictional tenant group demo that calls Which Desk after consent.",
+      "tags": ["agentified-website", "demo"],
+      "sample_queries": [
+        "Which agency took plumbing complaints about drainage in Brooklyn?",
+        "Ask Which Desk how Housing split plumbing requests."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": ["https://brieffactory.github.io"],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls Which Desk on GitHub Pages after consent."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "records_desk",
+    "front_man": "records_agent",
+    "available": false,
+    "reason": "Static demo site."
+  },
+  "theme": { "primary": "#1e3a5f" },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "records_desk",
+        "front_man": "records_agent",
+        "aliases": ["records_desk"],
+        "url": "records_desk"
+      }
+    ],
+    "imports": [],
+    "link_updates": { "mode": "browser-local" }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": []
+  }
+}

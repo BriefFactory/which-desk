@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "hpd_desk",
+      "front_man": "hpd_agent",
+      "aliases": [
+        "hpd_desk",
+        "hpd_agent"
+      ],
+      "url": "hpd_desk"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

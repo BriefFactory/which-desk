@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "which_desk",
+  "front_man": "which_desk",
+  "available": false,
+  "reason": "Static bundle on GitHub Pages; no hosted MCP facade."
+}

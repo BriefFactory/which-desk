@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "records_desk",
+  "front_man": "records_agent",
+  "available": false,
+  "reason": "Static demo site."
+}

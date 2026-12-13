@@ -90,12 +90,27 @@ async function main() {
 
   console.log("Fetching lookup-window aggregates since", lookupSince);
   const windowAgg = await soda({
-    select: "complaint_type, agency, descriptor, location_type, count(*) as cnt",
+    select: "complaint_type, agency, borough, descriptor, location_type, count(*) as cnt",
     where: `created_date >= '${lookupSince}'`,
-    group: "complaint_type, agency, descriptor, location_type",
+    group: "complaint_type, agency, borough, descriptor, location_type",
     // Socrata returns 1,000 rows by default; the grouped window has over 2,000.
     limit: 50000,
   });
+
+  function filterKeys(borough, locationType) {
+    const keys = ["all"];
+    const b = borough && borough !== "(none)" ? borough : null;
+    const l = locationType && locationType !== "(none)" ? locationType : null;
+    if (b) keys.push(`borough:${b}`);
+    if (l) keys.push(`location:${l}`);
+    if (b && l) keys.push(`borough:${b}|location:${l}`);
+    return keys;
+  }
+
+  function addFilteredMetric(container, fk, subKey, n) {
+    if (!container[fk]) container[fk] = {};
+    container[fk][subKey] = (container[fk][subKey] ?? 0) + n;
+  }
 
   /** @type {Record<string, unknown>} */
   const windowByType = {};
@@ -103,18 +118,31 @@ async function main() {
     const ct = row.complaint_type;
     if (!ct) continue;
     if (!windowByType[ct]) {
-      windowByType[ct] = { agencies: {}, descriptors: {}, location_types: {} };
+      windowByType[ct] = {
+        agencies: {},
+        descriptors: {},
+        location_types: {},
+        filtered: {},
+        filteredDescriptors: {},
+        filteredLocationTypes: {},
+      };
     }
     const bucket = windowByType[ct];
     const agency = row.agency ?? "UNKNOWN";
     const desc = row.descriptor ?? "(none)";
     const loc = row.location_type ?? "(none)";
+    const borough = row.borough ?? "(none)";
     const n = countField(row);
     bucket.agencies[agency] = (bucket.agencies[agency] ?? 0) + n;
     const descKey = `${agency}|${desc}`;
     bucket.descriptors[descKey] = (bucket.descriptors[descKey] ?? 0) + n;
     const locKey = `${agency}|${loc}`;
     bucket.location_types[locKey] = (bucket.location_types[locKey] ?? 0) + n;
+    for (const fk of filterKeys(borough, loc)) {
+      addFilteredMetric(bucket.filtered, fk, agency, n);
+      addFilteredMetric(bucket.filteredDescriptors, fk, descKey, n);
+      addFilteredMetric(bucket.filteredLocationTypes, fk, locKey, n);
+    }
   }
 
   console.log("Building keyword table from descriptors");
@@ -189,13 +217,27 @@ async function main() {
     if (!ct || !agency) continue;
     if (!recentClosings[ct]) recentClosings[ct] = {};
     if (!recentClosings[ct][agency]) recentClosings[ct][agency] = [];
-    if (recentClosings[ct][agency].length >= 3) continue;
-    recentClosings[ct][agency].push({
+    const closing = {
       closed_date: row.closed_date,
       descriptor: row.descriptor,
       resolution_description: row.resolution_description,
       borough: row.borough,
-    });
+    };
+    recentClosings[ct][agency].push(closing);
+  }
+  for (const ct of Object.keys(recentClosings)) {
+    for (const agency of Object.keys(recentClosings[ct])) {
+      const seen = new Set();
+      const unique = [];
+      for (const row of recentClosings[ct][agency]) {
+        const key = `${row.closed_date}|${row.resolution_description}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        unique.push(row);
+        if (unique.length >= 3) break;
+      }
+      recentClosings[ct][agency] = unique;
+    }
   }
 
   const verify = {};

@@ -1,4 +1,10 @@
 import { App } from "./js/desk-page.mjs";
+import { patchPendingLlmBadge } from "./js/assistant-ui-patch.mjs";
+import { sanitizePeerPayload, stripPersonalFromText } from "./js/strip-personal.mjs";
+
+if (typeof globalThis !== "undefined") {
+  globalThis.__whichDeskSanitizePeerPayload = sanitizePeerPayload;
+}
 
 export class AssistantMount {
   static GREETING =
@@ -25,6 +31,7 @@ export class AssistantMount {
       if (!needsKey) {
         AssistantMount.greet();
       }
+      patchPendingLlmBadge(document);
       return booted.engine;
     } catch (error) {
       status.textContent = "The assistant could not load. Lookup still works without a key.";
@@ -45,12 +52,16 @@ export class AssistantMount {
   }
 
   static async consentWithLog(info) {
+    if (info?.requestText) {
+      info.requestText = stripPersonalFromText(String(info.requestText));
+    }
     const decision = await AssistantMount.defaultConsent(info);
+    const preview = stripPersonalFromText(String(info?.preview ?? info?.requestText ?? ""));
     App.page.logPeerCall({
       direction: "outbound",
-      partner_label: info?.label ?? info?.host ?? "partner",
-      partner_origin: info?.host ?? "",
-      request_preview: info?.preview ?? "",
+      partner_label: info?.peerLabel ?? info?.label ?? info?.host ?? "partner",
+      partner_origin: info?.peerOrigin ?? info?.host ?? "",
+      request_preview: preview,
       consent: decision ?? "decline",
       key_sent: false,
     });

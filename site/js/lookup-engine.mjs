@@ -1,11 +1,14 @@
 import {
   fetchAgencyCounts,
   keywordTable,
+  lookupWindowBucket,
   lookupWindowStartFromMeta,
   recentClosingsFromSnapshot,
   snapshotMeta,
   splitRowForType,
 } from "./nyc311.mjs";
+import { formatDataLabel } from "./data-label.mjs";
+import { snapshotFilterKey } from "./snapshot-filters.mjs";
 
 /**
  * @param {string} text
@@ -16,9 +19,6 @@ function textMatchesTerm(text, terms) {
   return terms.some((t) => hasTerm(lower, t));
 }
 
-// Keyword weights are request counts, so a common descriptor word such as
-// "floor" or "ceiling" can outweigh a boost. Match whole words, and let a
-// phrase that names a split complaint type decide the match.
 const PHRASE_MATCHES = [
   { terms: ["plumbing", "toilet", "toilets", "drain", "drains", "drainage", "clogged", "clog", "sink", "faucet", "pipe leak", "water supply"], complaint_type: "Plumbing" },
   { terms: ["abandoned vehicle", "abandoned car", "abandoned vehicles", "derelict car", "no plates", "without plates", "no license plate", "missing plates"], complaint_type: "Abandoned Vehicle" },
@@ -83,6 +83,23 @@ export function matchComplaint(description, keywords) {
   return best;
 }
 
+/**
+ * Highest-weight keyword descriptor whose terms appear in the visitor text.
+ */
+export function matchDescriptorForText(text, complaintType, keywords) {
+  let bestDesc = null;
+  let bestWeight = 0;
+  for (const row of keywords) {
+    if (row.complaint_type !== complaintType || !row.descriptor) continue;
+    if (!textMatchesTerm(text, row.terms)) continue;
+    if (row.weight > bestWeight) {
+      bestWeight = row.weight;
+      bestDesc = row.descriptor;
+    }
+  }
+  return bestDesc;
+}
+
 export function agencyShares(agencyRows) {
   const parsed = agencyRows.map((r) => ({
     agency: r.agency,
@@ -131,14 +148,18 @@ export async function runLookup({ text, borough, location_type: locationType }) 
     };
   }
 
-  const counts = await fetchAgencyCounts(complaintType, windowStart);
+  const filters = { borough: borough || null, location_type: locationType || null };
+  const filterKey = snapshotFilterKey(filters.borough, filters.location_type);
+  const counts = await fetchAgencyCounts(complaintType, windowStart, filters);
   const shares = agencyShares(counts.rows);
   const split = await splitRowForType(complaintType);
-  const bucket = await import("./nyc311.mjs").then((m) => m.lookupWindowBucket(complaintType));
+  const bucket = await lookupWindowBucket(complaintType, filterKey);
+
+  const matchedDescriptor = matchDescriptorForText(text, complaintType, keywords);
 
   const agencies = [];
   for (const row of shares) {
-    const closings = await recentClosingsFromSnapshot(complaintType, row.agency);
+    const closings = await recentClosingsFromSnapshot(complaintType, row.agency, filters);
     agencies.push({
       agency: row.agency,
       agency_name: row.agency_name,
@@ -149,28 +170,16 @@ export async function runLookup({ text, borough, location_type: locationType }) 
     });
   }
 
-  let descriptorFilter;
-  if (bucket?.descriptors) {
-    for (const row of keywords) {
-      if (row.complaint_type !== complaintType) continue;
-      if (textMatchesTerm(text, row.terms) && row.descriptor) {
-        descriptorFilter = row.descriptor;
-        break;
-      }
-    }
-  }
+  const snapshotDate = counts.snapshotDate ?? meta.builtAt;
 
   return {
     ok: true,
     complaint_type: complaintType,
-    descriptor: descriptorFilter ?? null,
-    borough: borough || null,
-    location_type: locationType || null,
+    matched_descriptor: matchedDescriptor,
+    borough: filters.borough,
+    location_type: filters.location_type,
     window_start: meta.lookupWindowStart,
-    data_label:
-      counts.source === "snapshot"
-        ? `Saved copy from ${counts.snapshotDate}`
-        : `NYC Open Data through ${meta.builtAt}`,
+    data_label: formatDataLabel(counts.source, snapshotDate),
     query_url: counts.queryUrl,
     agencies,
     is_split: (split?.agencies?.length ?? 0) > 1,
@@ -184,19 +193,20 @@ export async function runLookup({ text, borough, location_type: locationType }) 
 
 export async function buildSplitView(complaintType) {
   const meta = await snapshotMeta();
-  const bucket = await import("./nyc311.mjs").then((m) => m.lookupWindowBucket(complaintType));
+  const bucket = await lookupWindowBucket(complaintType, "all");
   if (!bucket) {
     return { ok: false, reason: "No data for that complaint type in the snapshot." };
   }
-  const agencies = Object.keys(bucket.agencies);
+  const agencies = Object.keys(bucket.agencies ?? {});
   if (agencies.length < 2) {
     return { ok: false, reason: "That complaint type did not split across agencies in this window." };
   }
   const byAgency = {};
+  const fullBucket = await lookupWindowBucket(complaintType, "all");
   for (const agency of agencies) {
     byAgency[agency] = {
-      descriptors: topDescriptorsForAgency(bucket.descriptors, agency, 15),
-      location_types: topDescriptorsForAgency(bucket.location_types, agency, 10).map((r) => ({
+      descriptors: topDescriptorsForAgency(fullBucket?.descriptors ?? {}, agency, 15),
+      location_types: topDescriptorsForAgency(fullBucket?.location_types ?? {}, agency, 10).map((r) => ({
         location_type: r.descriptor,
         count: r.count,
       })),

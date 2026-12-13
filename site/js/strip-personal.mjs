@@ -24,3 +24,21 @@ export function peerRequestPayload(fields) {
     location_type: fields.location_type ?? "",
   };
 }
+
+/**
+ * Sanitize string fields before an outbound peer network call.
+ * @param {unknown} args tool arguments from the assistant
+ */
+export function sanitizePeerPayload(args) {
+  if (args == null) return args;
+  if (typeof args === "string") return stripPersonalFromText(args);
+  if (typeof args !== "object") return args;
+  const out = { ...args };
+  for (const key of Object.keys(out)) {
+    const value = out[key];
+    if (typeof value === "string") {
+      out[key] = stripPersonalFromText(value);
+    }
+  }
+  return out;
+}

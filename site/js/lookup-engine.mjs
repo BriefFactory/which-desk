@@ -1,0 +1,198 @@
+import {
+  fetchAgencyCounts,
+  keywordTable,
+  lookupWindowStartFromMeta,
+  recentClosingsFromSnapshot,
+  snapshotMeta,
+  splitRowForType,
+} from "./nyc311.mjs";
+
+/**
+ * @param {string} text
+ * @param {string[]} terms
+ */
+function textMatchesTerm(text, terms) {
+  const lower = text.toLowerCase();
+  return terms.some((t) => lower.includes(t.toLowerCase()));
+}
+
+const MANUAL_BOOSTS = [
+  { terms: ["leak", "pooling", "bathroom", "toilet", "drain", "plumbing", "pipe"], complaint_type: "Plumbing", weight: 5000 },
+  { terms: ["abandoned", "vehicle", "car", "plate"], complaint_type: "Abandoned Vehicle", weight: 5000 },
+  { terms: ["asbestos"], complaint_type: "Asbestos", weight: 5000 },
+];
+
+/**
+ * @param {string} description
+ * @param {{terms:string[], complaint_type:string, descriptor?:string, weight:number}[]} keywords
+ */
+export function matchComplaint(description, keywords) {
+  const scores = new Map();
+  for (const row of MANUAL_BOOSTS) {
+    if (!textMatchesTerm(description, row.terms)) continue;
+    scores.set(row.complaint_type, (scores.get(row.complaint_type) ?? 0) + row.weight);
+  }
+  for (const row of keywords) {
+    if (!textMatchesTerm(description, row.terms)) continue;
+    const key = row.complaint_type;
+    scores.set(key, (scores.get(key) ?? 0) + row.weight);
+  }
+  if (scores.size === 0) {
+    return null;
+  }
+  let best = null;
+  let bestScore = -1;
+  for (const [complaint_type, score] of scores) {
+    if (score > bestScore) {
+      bestScore = score;
+      best = complaint_type;
+    }
+  }
+  return best;
+}
+
+export function agencyShares(agencyRows) {
+  const parsed = agencyRows.map((r) => ({
+    agency: r.agency,
+    agency_name: r.agency_name,
+    count: Number(r.cnt ?? r.count ?? 0),
+  }));
+  const total = parsed.reduce((s, r) => s + r.count, 0) || 1;
+  return parsed.map((r) => ({
+    ...r,
+    share: r.count / total,
+  }));
+}
+
+/**
+ * @param {Record<string, number>} descriptorMap keys agency|descriptor
+ * @param {string} agency
+ */
+export function topDescriptorsForAgency(descriptorMap, agency, limit = 8) {
+  const rows = [];
+  for (const [key, count] of Object.entries(descriptorMap ?? {})) {
+    const [ag, desc] = key.split("|");
+    if (ag !== agency) continue;
+    rows.push({ descriptor: desc, count });
+  }
+  rows.sort((a, b) => b.count - a.count);
+  return rows.slice(0, limit);
+}
+
+/**
+ * Full lookup used by the page and site actions.
+ */
+export async function runLookup({ text, borough, location_type: locationType }) {
+  if (!text || !text.trim()) {
+    return { ok: false, reason: "Describe the problem in the text box." };
+  }
+  const meta = await snapshotMeta();
+  const windowStart = lookupWindowStartFromMeta(meta);
+  const keywords = await keywordTable();
+  const complaintType = matchComplaint(text, keywords);
+  if (!complaintType) {
+    const { listSplitComplaintTypes } = await import("./nyc311.mjs");
+    return {
+      ok: false,
+      reason: "No complaint type matched those words.",
+      split_types: await listSplitComplaintTypes(),
+    };
+  }
+
+  const counts = await fetchAgencyCounts(complaintType, windowStart);
+  const shares = agencyShares(counts.rows);
+  const split = await splitRowForType(complaintType);
+  const bucket = await import("./nyc311.mjs").then((m) => m.lookupWindowBucket(complaintType));
+
+  const agencies = [];
+  for (const row of shares) {
+    const closings = await recentClosingsFromSnapshot(complaintType, row.agency);
+    agencies.push({
+      agency: row.agency,
+      agency_name: row.agency_name,
+      count: row.count,
+      share: row.share,
+      descriptors: topDescriptorsForAgency(bucket?.descriptors ?? {}, row.agency),
+      recent_closings: closings,
+    });
+  }
+
+  let descriptorFilter;
+  if (bucket?.descriptors) {
+    for (const row of keywords) {
+      if (row.complaint_type !== complaintType) continue;
+      if (textMatchesTerm(text, row.terms) && row.descriptor) {
+        descriptorFilter = row.descriptor;
+        break;
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    complaint_type: complaintType,
+    descriptor: descriptorFilter ?? null,
+    borough: borough || null,
+    location_type: locationType || null,
+    window_start: meta.lookupWindowStart,
+    data_label:
+      counts.source === "snapshot"
+        ? `Saved copy from ${counts.snapshotDate}`
+        : `NYC Open Data through ${meta.builtAt}`,
+    query_url: counts.queryUrl,
+    agencies,
+    is_split: (split?.agencies?.length ?? 0) > 1,
+    split_note:
+      shares.length > 1
+        ? null
+        : "Only one agency received this complaint type in the window.",
+    source: counts.source,
+  };
+}
+
+export async function buildSplitView(complaintType) {
+  const meta = await snapshotMeta();
+  const bucket = await import("./nyc311.mjs").then((m) => m.lookupWindowBucket(complaintType));
+  if (!bucket) {
+    return { ok: false, reason: "No data for that complaint type in the snapshot." };
+  }
+  const agencies = Object.keys(bucket.agencies);
+  if (agencies.length < 2) {
+    return { ok: false, reason: "That complaint type did not split across agencies in this window." };
+  }
+  const byAgency = {};
+  for (const agency of agencies) {
+    byAgency[agency] = {
+      descriptors: topDescriptorsForAgency(bucket.descriptors, agency, 15),
+      location_types: topDescriptorsForAgency(bucket.location_types, agency, 10).map((r) => ({
+        location_type: r.descriptor,
+        count: r.count,
+      })),
+    };
+  }
+  const sameDescriptorAcross = findAmbiguousDescriptor(byAgency);
+  return {
+    ok: true,
+    complaint_type: complaintType,
+    window_start: meta.lookupWindowStart,
+    agencies: byAgency,
+    ambiguous_note: sameDescriptorAcross
+      ? "The data shows the same descriptor with more than one agency. The public records do not show the rule that picks one."
+      : null,
+  };
+}
+
+function findAmbiguousDescriptor(byAgency) {
+  const descToAgencies = new Map();
+  for (const [agency, block] of Object.entries(byAgency)) {
+    for (const row of block.descriptors) {
+      const set = descToAgencies.get(row.descriptor) ?? new Set();
+      set.add(agency);
+      descToAgencies.set(row.descriptor, set);
+    }
+  }
+  for (const agencies of descToAgencies.values()) {
+    if (agencies.size > 1) return true;
+  }
+  return false;
+}

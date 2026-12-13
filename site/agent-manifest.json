@@ -1,0 +1,84 @@
+{
+  "brand": "Which Desk Assistant",
+  "networks": [
+    {
+      "name": "which_desk",
+      "front_man": "which_desk",
+      "hocon": "./which_desk.network.json",
+      "description": "Find which NYC agency received 311 requests like yours, read closing texts, and ask agency desks after consent.",
+      "tags": [
+        "agentified-website",
+        "nyc-311"
+      ],
+      "sample_queries": [
+        "Water pooling on my bathroom floor in Brooklyn: which agencies took requests like this?",
+        "Who handles a leak from the ceiling below my bathroom?",
+        "Check with the HPD desk what plumbing drainage requests in Brooklyn usually closed as.",
+        "Save a note that I should follow up with DOB for this leak.",
+        "Can you file a 311 complaint for me?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "https://which-desk-hpd.pages.dev",
+    "https://which-desk-dob.pages.dev"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only listed agency desks after visitor consent."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "which_desk",
+    "front_man": "which_desk",
+    "available": false,
+    "reason": "Static bundle on GitHub Pages; no hosted MCP facade."
+  },
+  "theme": {
+    "primary": "#1e3a5f"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "which_desk",
+        "front_man": "which_desk",
+        "aliases": [
+          "which_desk"
+        ],
+        "url": "which_desk"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "lookup_problem",
+      "get_split",
+      "get_recent_closings",
+      "save_followup_note",
+      "get_page_state",
+      "route_lookup"
+    ]
+  }
+}

@@ -13,9 +13,9 @@ Built by Brief Factory. MIT license.
 | DOB desk | https://which-desk-dob.pages.dev/ |
 | Tenant records desk (demo) | https://which-desk-records.pages.dev/ |
 
-Partner desks need a Cloudflare Pages deploy from `partners/*` when those URLs are not live yet.
+Each partner desk is a separate Cloudflare Pages project deployed from `partners/*`.
 
-First-time **GitHub Pages** on this repo: in GitHub **Settings → Pages**, set source to **GitHub Actions**. After that, pushes to `main` run the deploy workflow and publish the `site/` folder at `/which-desk/` on the org site (for example `https://brieffactory.github.io/which-desk/`).
+GitHub Pages on this repo uses **GitHub Actions** as its source (Settings, Pages, Build and deployment). After that, pushes to `main` run the deploy workflow and publish the `site/` folder at `/which-desk/` on the org site (for example `https://brieffactory.github.io/which-desk/`).
 
 ## Run locally
 
@@ -56,7 +56,7 @@ Counts on the site link to the Socrata query URL used. Verification figures sinc
 
 ## Assistant and privacy
 
-The lookup table works without a model key. The embedded assistant uses the Open Agentic Web browser runtime (vendored under each site’s `runtime/`). With BYOK, the visitor’s messages and tool results go to the provider they choose (OpenRouter or Otari connect). Peer calls to agency desks send only complaint type, descriptor, borough and location type after a consent card. The visitor’s API key does not go to partner sites.
+The lookup table works without a model key. The embedded assistant uses the Open Agentic Web browser runtime (vendored under each site's `runtime/`). With BYOK, the visitor's messages and tool results go to the provider they choose in AI model settings (Otari, OpenRouter, or a pasted key for Google, Groq, OpenAI or Anthropic). Peer calls to agency desks send only complaint type, descriptor, borough and location type after a consent card. The visitor's API key does not go to partner sites.
 
 ## Community tool
 
@@ -79,7 +79,7 @@ node scripts/agentify/check_partner.mjs https://which-desk-hpd.pages.dev/hpd_des
 
 ## Spec compliance
 
-See `docs/spec-compliance.md`. Official Stage 1 validator: not released as of 2025-12-13 (re-check the [agentic-web](https://github.com/cognizant-ai-labs/agentic-web) repo).
+See `docs/spec-compliance.md`. Official Stage 1 validator: not released as of 2026-12-13 (re-check the [agentic-web](https://github.com/cognizant-ai-labs/agentic-web) repo).
 
 ## Limits
 

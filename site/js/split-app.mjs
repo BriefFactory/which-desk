@@ -14,9 +14,6 @@ async function boot() {
     target.innerHTML = `<p>${result.reason}</p>`;
     return;
   }
-  if (result.ambiguous_note) {
-    target.innerHTML = `<p class="meta-line">${result.ambiguous_note}</p>`;
-  }
   const cols = Object.entries(result.agencies)
     .map(([agency, block]) => {
       const descRows = block.descriptors
@@ -30,7 +27,9 @@ async function boot() {
         <table class="data"><caption>Location types</caption><thead><tr><th>Type</th><th>Count</th></tr></thead><tbody>${locRows}</tbody></table></div>`;
     })
     .join("");
-  target.innerHTML = `<div class="split-columns">${cols}</div>`;
+  const note = result.ambiguous_note ? `<p class="meta-line">${result.ambiguous_note}</p>` : "";
+  const window = result.window_start ? `<p class="meta-line">Requests created since ${result.window_start}, from the saved copy of NYC 311 data.</p>` : "";
+  target.innerHTML = `${note}${window}<div class="split-columns">${cols}</div>`;
 }
 
 boot();

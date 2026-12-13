@@ -2,6 +2,16 @@ import { buildSplitView, runLookup } from "./lookup-engine.mjs";
 import { peerRequestPayload, stripPersonalFromText } from "./strip-personal.mjs";
 
 const NOTES_KEY = "which-desk-followup-notes";
+const PEER_LOG_KEY = "which-desk-peer-log";
+
+function readPeerLog() {
+  try {
+    const raw = sessionStorage.getItem(PEER_LOG_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * Page state and operations for Which Desk.
@@ -20,7 +30,7 @@ export class DeskPage {
       lookup: this.lookupResult,
       split_type: this.splitType,
       saved_notes: DeskPage.readNotes(),
-      peer_log: [...this.peerLog],
+      peer_log: typeof sessionStorage === "undefined" ? [...this.peerLog] : readPeerLog(),
     };
   }
 
@@ -99,7 +109,15 @@ export class DeskPage {
   }
 
   logPeerCall(entry) {
-    this.peerLog.push({ ...entry, at: new Date().toISOString() });
+    const row = { ...entry, at: new Date().toISOString() };
+    this.peerLog.push(row);
+    try {
+      const log = readPeerLog();
+      log.push(row);
+      sessionStorage.setItem(PEER_LOG_KEY, JSON.stringify(log.slice(-50)));
+    } catch {
+      // Storage unavailable; the in-memory log still records the call.
+    }
   }
 }
 

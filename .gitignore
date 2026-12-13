@@ -1,0 +1,4 @@
+data/build-snapshot.log
+node_modules/
+.playwright/
+test-results/

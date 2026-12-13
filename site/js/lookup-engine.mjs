@@ -13,20 +13,52 @@ import {
  */
 function textMatchesTerm(text, terms) {
   const lower = text.toLowerCase();
-  return terms.some((t) => lower.includes(t.toLowerCase()));
+  return terms.some((t) => hasTerm(lower, t));
 }
 
-const MANUAL_BOOSTS = [
-  { terms: ["leak", "pooling", "bathroom", "toilet", "drain", "plumbing", "pipe"], complaint_type: "Plumbing", weight: 5000 },
-  { terms: ["abandoned", "vehicle", "car", "plate"], complaint_type: "Abandoned Vehicle", weight: 5000 },
-  { terms: ["asbestos"], complaint_type: "Asbestos", weight: 5000 },
+// Keyword weights are request counts, so a common descriptor word such as
+// "floor" or "ceiling" can outweigh a boost. Match whole words, and let a
+// phrase that names a split complaint type decide the match.
+const PHRASE_MATCHES = [
+  { terms: ["plumbing", "toilet", "toilets", "drain", "drains", "drainage", "clogged", "clog", "sink", "faucet", "pipe leak", "water supply"], complaint_type: "Plumbing" },
+  { terms: ["abandoned vehicle", "abandoned car", "abandoned vehicles", "derelict car", "no plates", "without plates", "no license plate", "missing plates"], complaint_type: "Abandoned Vehicle" },
+  { terms: ["asbestos"], complaint_type: "Asbestos" },
+  { terms: ["encampment", "encampments", "homeless camp", "tent city"], complaint_type: "Encampment" },
+  { terms: ["elevator", "elevators"], complaint_type: "Elevator" },
+  { terms: ["graffiti"], complaint_type: "Graffiti" },
 ];
+
+const MANUAL_BOOSTS = [
+  { terms: ["leak", "leaks", "leaking", "pooling", "bathroom"], complaint_type: "Plumbing", weight: 40000 },
+  { terms: ["abandoned", "vehicle", "plate", "plates"], complaint_type: "Abandoned Vehicle", weight: 40000 },
+];
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const termPatterns = new Map();
+
+function hasTerm(lower, term) {
+  let re = termPatterns.get(term);
+  if (!re) {
+    re = new RegExp("(^|[^a-z0-9])" + escapeRegExp(term.toLowerCase()) + "($|[^a-z0-9])");
+    termPatterns.set(term, re);
+  }
+  return re.test(lower);
+}
 
 /**
  * @param {string} description
  * @param {{terms:string[], complaint_type:string, descriptor?:string, weight:number}[]} keywords
  */
 export function matchComplaint(description, keywords) {
+  const lowerText = description.toLowerCase();
+  for (const row of PHRASE_MATCHES) {
+    if (row.terms.some((t) => hasTerm(lowerText, t))) {
+      return row.complaint_type;
+    }
+  }
   const scores = new Map();
   for (const row of MANUAL_BOOSTS) {
     if (!textMatchesTerm(description, row.terms)) continue;

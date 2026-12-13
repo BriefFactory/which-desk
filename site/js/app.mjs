@@ -14,8 +14,8 @@ function renderLookup(result) {
   if (!result.ok) {
     target.innerHTML = `<p>${result.reason}</p>`;
     if (result.split_types) {
-      const list = result.split_types.slice(0, 30).join(", ");
-      target.innerHTML += `<p class="meta-line">Complaint types that split across agencies include: ${list}, and others.</p>`;
+      const list = result.split_types.join(", ");
+      target.innerHTML += `<p class="meta-line">Complaint types that went to more than one agency since 2025-12-01: ${list}.</p>`;
     }
     return;
   }

@@ -93,6 +93,8 @@ async function main() {
     select: "complaint_type, agency, descriptor, location_type, count(*) as cnt",
     where: `created_date >= '${lookupSince}'`,
     group: "complaint_type, agency, descriptor, location_type",
+    // Socrata returns 1,000 rows by default; the grouped window has over 2,000.
+    limit: 50000,
   });
 
   /** @type {Record<string, unknown>} */
@@ -121,7 +123,7 @@ async function main() {
     where: `created_date >= '${lookupSince}' AND descriptor IS NOT NULL`,
     group: "complaint_type, descriptor",
     order: "cnt DESC",
-    limit: 5000,
+    limit: 50000,
   });
 
   const stop = new Set([
@@ -166,6 +168,20 @@ async function main() {
   });
 
   /** @type {Record<string, Record<string, unknown[]>>} */
+  // The newest 2,000 closed requests cover only a few days, so split complaint
+  // types get their own query for recent closings per agency.
+  for (const split of splitComplaintTypes) {
+    const ct = split.complaint_type;
+    const extra = await soda({
+      select:
+        "complaint_type, agency, descriptor, resolution_description, closed_date, borough",
+      where: `complaint_type='${ct.replace(/'/g, "''")}' AND created_date >= '${lookupSince}' AND closed_date IS NOT NULL AND resolution_description IS NOT NULL`,
+      order: "closed_date DESC",
+      limit: 400,
+    });
+    closingSamples.rows.push(...extra.rows);
+  }
+
   const recentClosings = {};
   for (const row of closingSamples.rows) {
     const ct = row.complaint_type;

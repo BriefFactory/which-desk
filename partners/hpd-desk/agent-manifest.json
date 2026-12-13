@@ -5,7 +5,7 @@
       "name": "hpd_desk",
       "front_man": "hpd_agent",
       "hocon": "./hpd_desk.network.json",
-      "description": "Unofficial HPD desk desk from NYC 311 public data.",
+      "description": "Unofficial HPD desk from NYC 311 public data.",
       "tags": [
         "agentified-website",
         "nyc-311"

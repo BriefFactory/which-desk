@@ -37,8 +37,11 @@ function renderLookup(result) {
       return `<h3>${a.agency}</h3><p class="meta-line">Descriptors: ${desc}</p><ul>${closings}</ul>`;
     })
     .join("");
+  const descLine = result.matched_descriptor
+    ? ` · matched descriptor: ${result.matched_descriptor}`
+    : "";
   target.innerHTML = `
-    <p><strong>${result.complaint_type}</strong>${result.descriptor ? ` · matched descriptor: ${result.descriptor}` : ""}</p>
+    <p><strong>${result.complaint_type}</strong>${descLine}</p>
     <p class="meta-line">${result.data_label}. Window from ${result.window_start}. <a href="${result.query_url}">Query link</a></p>
     <table class="data" aria-label="Agency counts"><thead><tr><th>Agency</th><th>Count</th><th>Share</th></tr></thead><tbody>${rows}</tbody></table>
     ${descBlocks}
@@ -54,6 +57,15 @@ async function runLookupForm(ev) {
   const result = await App.page.lookupProblem({ text, borough, location_type });
   el("lookup-status").textContent = "";
   renderLookup(result);
+  if (result.ok) {
+    const lookup = App.page.getState().lookup;
+    if (lookup?.complaint_type && el("note-complaint-type")) {
+      el("note-complaint-type").value = lookup.complaint_type;
+    }
+    if (lookup?.agencies?.length === 1 && el("note-agency")) {
+      el("note-agency").value = lookup.agencies[0].agency;
+    }
+  }
 }
 
 async function loadFooterMeta() {
@@ -66,7 +78,40 @@ async function loadFooterMeta() {
   el("verify-plumbing").textContent = plumbing ?? "";
 }
 
+function renderSavedNotes() {
+  const list = el("saved-notes-list");
+  if (!list) return;
+  const notes = App.page.getState().saved_notes;
+  if (!notes.length) {
+    list.innerHTML = `<li class="meta-line">No notes saved yet.</li>`;
+    return;
+  }
+  list.innerHTML = notes
+    .slice(0, 12)
+    .map(
+      (n) =>
+        `<li><strong>${n.complaint_type}</strong> → ${n.agency}: ${n.note} <span class="meta-line">(${n.saved_at.slice(0, 10)})</span></li>`,
+    )
+    .join("");
+}
+
 function setupNotes() {
+  const form = el("save-note-form");
+  form?.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const agency = el("note-agency").value.trim();
+    const complaint_type = el("note-complaint-type").value.trim();
+    const note = el("note-text").value;
+    const source_url = App.page.getState().lookup?.query_url ?? null;
+    const status = el("save-note-status");
+    const result = App.page.saveFollowupNote({ agency, complaint_type, note, source_url });
+    status.textContent = result.ok ? "Saved in this browser." : result.reason;
+    if (result.ok) {
+      el("note-text").value = "";
+      renderSavedNotes();
+    }
+  });
+
   const btn = el("download-notes");
   if (!btn) return;
   btn.addEventListener("click", () => {
@@ -88,6 +133,7 @@ function setupNotes() {
 export async function bootIndex() {
   el("lookup-form")?.addEventListener("submit", runLookupForm);
   setupNotes();
+  renderSavedNotes();
   await loadFooterMeta();
 }
 

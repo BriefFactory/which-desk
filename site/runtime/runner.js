@@ -539,6 +539,9 @@ export async function dispatchToolCall(ctx, entry, args, parentSpan, chain) {
   }
 
   if (entry.kind === "remote") {
+    if (typeof globalThis.__whichDeskSanitizePeerPayload === "function") {
+      args = globalThis.__whichDeskSanitizePeerPayload(args);
+    }
     const requestText = argsToText(args);
     const host = hostOfUrl(entry.url);
     const parsed = parseExternalAgent(entry.url, ctx.baseOrigin);

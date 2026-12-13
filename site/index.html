@@ -62,6 +62,17 @@
       <section aria-labelledby="notes-heading">
         <h2 id="notes-heading">Follow-up notes</h2>
         <p class="meta-line">Notes stay in this browser. Download them as Markdown. Nothing is sent to NYC.</p>
+        <form id="save-note-form" class="note-form" novalidate>
+          <label for="note-complaint-type">Complaint type</label>
+          <input id="note-complaint-type" type="text" maxlength="120" required placeholder="e.g. Plumbing">
+          <label for="note-agency">Agency code</label>
+          <input id="note-agency" type="text" maxlength="20" required placeholder="e.g. HPD">
+          <label for="note-text">Note</label>
+          <textarea id="note-text" maxlength="500" rows="3" required placeholder="What you plan to do next"></textarea>
+          <button type="submit">Save note on this page</button>
+        </form>
+        <p id="save-note-status" role="status" class="meta-line"></p>
+        <ul id="saved-notes-list" class="notes-list"></ul>
         <button type="button" id="download-notes" class="secondary">Download saved notes</button>
       </section>
     </main>

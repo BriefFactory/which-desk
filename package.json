@@ -3,8 +3,12 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=22" },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  },
   "scripts": {
     "test": "node --test site/tests/*.test.mjs partners/hpd-desk/tests/*.test.mjs partners/dob-desk/tests/*.test.mjs partners/records-desk/tests/*.test.mjs tools/socrata-slice/*.test.mjs tests/*.test.mjs",
+    "test:e2e": "playwright test",
     "build:snapshot": "node scripts/build_snapshot.mjs",
     "build:networks": "node scripts/agentify/build_network.mjs site/which_desk.hocon --manifest site/agent-manifest.json --check && node scripts/agentify/build_network.mjs partners/hpd-desk/hpd_desk.hocon --manifest partners/hpd-desk/agent-manifest.json --check && node scripts/agentify/build_network.mjs partners/dob-desk/dob_desk.hocon --manifest partners/dob-desk/agent-manifest.json --check && node scripts/agentify/build_network.mjs partners/records-desk/records_desk.hocon --manifest partners/records-desk/agent-manifest.json --check",
     "serve:main": "node scripts/agentify/serve_site.mjs site --port 8080 --host 127.0.0.1"

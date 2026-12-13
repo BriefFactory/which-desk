@@ -5,7 +5,7 @@
       "name": "dob_desk",
       "front_man": "dob_agent",
       "hocon": "./dob_desk.network.json",
-      "description": "Unofficial DOB desk desk from NYC 311 public data.",
+      "description": "Unofficial DOB desk from NYC 311 public data.",
       "tags": [
         "agentified-website",
         "nyc-311"

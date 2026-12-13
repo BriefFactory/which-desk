@@ -1,5 +1,10 @@
 import { NYC_DOMAIN, NYC_311_DATASET } from "./config.mjs";
 import { fetchSocrataSlice, buildSodaUrl, sodaResourceUrl } from "./socrata-slice.mjs";
+import { formatDataLabel } from "./data-label.mjs";
+
+// Median days to close uses the oldest-created rows first, up to this many closed
+// requests, so the sample is stable and documented (not an unordered row cap).
+const MEDIAN_SAMPLE_LIMIT = 10000;
 
 let snapshotPromise;
 
@@ -39,14 +44,18 @@ export function createAgencyPage(agencyCode, siteBaseUrl) {
         $where: where,
       });
 
-      const countResult = await fetchSocrataSlice({
-        domain: NYC_DOMAIN,
-        datasetId: NYC_311_DATASET,
-        select: "count(*) as cnt",
-        where,
-        cacheKey: countUrl,
-        snapshot: { date: snap.meta.builtAt, rows: [{ cnt: "0" }] },
-      });
+      let countResult;
+      try {
+        countResult = await fetchSocrataSlice({
+          domain: NYC_DOMAIN,
+          datasetId: NYC_311_DATASET,
+          select: "count(*) as cnt",
+          where,
+          cacheKey: countUrl,
+        });
+      } catch {
+        countResult = { source: "snapshot", rows: [], liveError: "live query failed" };
+      }
 
       const descUrl = buildSodaUrl(sodaResourceUrl(NYC_DOMAIN, NYC_311_DATASET), {
         $select: "descriptor, count(*) as cnt",
@@ -56,21 +65,36 @@ export function createAgencyPage(agencyCode, siteBaseUrl) {
         $limit: "10",
       });
 
-      const descResult = await fetchSocrataSlice({
-        domain: NYC_DOMAIN,
-        datasetId: NYC_311_DATASET,
-        select: "descriptor, count(*) as cnt",
-        where,
-        group: "descriptor",
-        order: "cnt DESC",
-        limit: 10,
-        cacheKey: descUrl,
-        snapshot: { date: snap.meta.builtAt, rows: [] },
-      });
+      let descResult;
+      try {
+        descResult = await fetchSocrataSlice({
+          domain: NYC_DOMAIN,
+          datasetId: NYC_311_DATASET,
+          select: "descriptor, count(*) as cnt",
+          where,
+          group: "descriptor",
+          order: "cnt DESC",
+          limit: 10,
+          cacheKey: descUrl,
+        });
+      } catch {
+        descResult = { source: "snapshot", rows: [], liveError: "live query failed" };
+      }
 
       const closings = snap.recentClosings?.[complaint_type]?.[agencyCode] ?? [];
+      const liveFailed =
+        countResult.source === "snapshot" && countResult.liveError && !countResult.rows?.length;
 
-      const median = await medianDaysToClose(where, snap);
+      let median = null;
+      let median_note = null;
+      if (!liveFailed) {
+        const medianResult = await medianDaysToClose(where);
+        median = medianResult.median;
+        median_note = medianResult.note;
+      }
+
+      const countUnavailable = liveFailed || (countResult.source === "snapshot" && countResult.liveError);
+      const snapshotDate = countResult.snapshotDate ?? snap.meta.builtAt;
 
       return {
         ok: true,
@@ -79,14 +103,13 @@ export function createAgencyPage(agencyCode, siteBaseUrl) {
         descriptor: descriptor || null,
         borough: borough || null,
         location_type: location_type || null,
-        count: Number(countResult.rows[0]?.cnt ?? 0),
-        descriptors: descResult.rows,
+        count: countUnavailable ? null : Number(countResult.rows[0]?.cnt ?? 0),
+        count_status: countUnavailable ? "unavailable" : "ok",
+        descriptors: descResult.rows ?? [],
         recent_closings: closings,
         median_days_to_close: median,
-        data_label:
-          countResult.source === "snapshot"
-            ? `Saved copy from ${countResult.snapshotDate}`
-            : `NYC Open Data through ${snap.meta.builtAt}`,
+        median_sample_note: median_note,
+        data_label: formatDataLabel(countUnavailable ? "snapshot" : countResult.source, snapshotDate),
         query_url: countUrl,
       };
     },
@@ -97,22 +120,28 @@ export function createAgencyPage(agencyCode, siteBaseUrl) {
   };
 }
 
-async function medianDaysToClose(where, snap) {
+async function medianDaysToClose(where) {
   const durationWhere = `${where} AND closed_date IS NOT NULL`;
   const url = buildSodaUrl(sodaResourceUrl(NYC_DOMAIN, NYC_311_DATASET), {
     $select: "created_date, closed_date",
     $where: durationWhere,
-    $limit: "3000",
+    $order: "created_date ASC",
+    $limit: String(MEDIAN_SAMPLE_LIMIT),
   });
-  const result = await fetchSocrataSlice({
-    domain: NYC_DOMAIN,
-    datasetId: NYC_311_DATASET,
-    select: "created_date, closed_date",
-    where: durationWhere,
-    limit: 3000,
-    cacheKey: url,
-    snapshot: { date: snap.meta.builtAt, rows: [] },
-  });
+  let result;
+  try {
+    result = await fetchSocrataSlice({
+      domain: NYC_DOMAIN,
+      datasetId: NYC_311_DATASET,
+      select: "created_date, closed_date",
+      where: durationWhere,
+      order: "created_date ASC",
+      limit: MEDIAN_SAMPLE_LIMIT,
+      cacheKey: url,
+    });
+  } catch {
+    return { median: null, note: null };
+  }
   const days = [];
   for (const row of result.rows) {
     const created = Date.parse(row.created_date);
@@ -121,7 +150,10 @@ async function medianDaysToClose(where, snap) {
     const d = (closed - created) / 86_400_000;
     if (d >= 0 && d < 2000) days.push(d);
   }
-  if (!days.length) return null;
+  if (!days.length) {
+    return { median: null, note: `No closed rows in sample (limit ${MEDIAN_SAMPLE_LIMIT}, ordered by created_date).` };
+  }
   days.sort((a, b) => a - b);
-  return days[Math.floor(days.length / 2)];
+  const note = `Median of ${days.length} closed requests (oldest created first, max ${MEDIAN_SAMPLE_LIMIT}).`;
+  return { median: days[Math.floor(days.length / 2)], note };
 }

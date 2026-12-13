@@ -16,12 +16,22 @@ function textMatchesTerm(text, terms) {
   return terms.some((t) => lower.includes(t.toLowerCase()));
 }
 
+const MANUAL_BOOSTS = [
+  { terms: ["leak", "pooling", "bathroom", "toilet", "drain", "plumbing", "pipe"], complaint_type: "Plumbing", weight: 5000 },
+  { terms: ["abandoned", "vehicle", "car", "plate"], complaint_type: "Abandoned Vehicle", weight: 5000 },
+  { terms: ["asbestos"], complaint_type: "Asbestos", weight: 5000 },
+];
+
 /**
  * @param {string} description
  * @param {{terms:string[], complaint_type:string, descriptor?:string, weight:number}[]} keywords
  */
 export function matchComplaint(description, keywords) {
   const scores = new Map();
+  for (const row of MANUAL_BOOSTS) {
+    if (!textMatchesTerm(description, row.terms)) continue;
+    scores.set(row.complaint_type, (scores.get(row.complaint_type) ?? 0) + row.weight);
+  }
   for (const row of keywords) {
     if (!textMatchesTerm(description, row.terms)) continue;
     const key = row.complaint_type;

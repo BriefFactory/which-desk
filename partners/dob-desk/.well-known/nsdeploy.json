@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "dob_desk",
+      "front_man": "dob_agent",
+      "aliases": [
+        "dob_desk",
+        "dob_agent"
+      ],
+      "url": "dob_desk"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Which NYC agency took 311 requests like yours, from the city's own 311 records.">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://data.cityofnewyork.us https://api.otari.ai https://openrouter.ai https://which-desk-hpd.pages.dev https://which-desk-dob.pages.dev https://which-desk-records.pages.dev; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; frame-src 'self' https://which-desk-hpd.pages.dev https://which-desk-dob.pages.dev https://which-desk-records.pages.dev; base-uri 'self'; form-action 'self'">
+    <title>Which Desk</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="js/app.mjs"></script>
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <h1>Which Desk</h1>
+      <p class="tagline">Which NYC agency took 311 requests like yours, from the city's own 311 records.</p>
+      <p class="disclaimer">Unofficial. Not run by New York City. Does not file complaints.</p>
+      <nav aria-label="Site">
+        <a href="split.html">Split view</a> ·
+        <a href="checks.html">Checks</a>
+      </nav>
+    </header>
+    <main>
+      <section id="lookup" aria-labelledby="lookup-heading">
+        <h2 id="lookup-heading">Lookup</h2>
+        <p class="meta-line">Works with no model key. Counts use the last 12 months of NYC 311 data unless noted.</p>
+        <form id="lookup-form" novalidate>
+          <label for="problem-text">Describe the problem</label>
+          <input id="problem-text" type="text" required maxlength="500" placeholder="e.g. water pooling on my bathroom floor">
+          <label for="borough">Borough (optional)</label>
+          <select id="borough">
+            <option value="">Any</option>
+            <option>BRONX</option>
+            <option>BROOKLYN</option>
+            <option>MANHATTAN</option>
+            <option>QUEENS</option>
+            <option>STATEN ISLAND</option>
+          </select>
+          <label for="location-type">Location type (optional)</label>
+          <input id="location-type" type="text" maxlength="80" placeholder="e.g. Residential">
+          <button type="submit">Look up</button>
+        </form>
+        <p id="lookup-status" role="status"></p>
+        <div id="lookup-results"></div>
+      </section>
+
+      <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+        <h2 id="assistant-heading">Ask Which Desk</h2>
+        <p>With your own model key, the assistant runs lookups through this page and can ask an agency desk after you approve each contact.</p>
+        <p class="assistant-note">Your messages and the page data the assistant reads go to the LLM provider you choose below.</p>
+        <p id="assistant-status" role="status">Connecting the assistant.</p>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div class="assistant-panels">
+            <div data-ns-slot="chat"></div>
+            <div data-ns-slot="agents"></div>
+          </div>
+          <div data-ns-slot="settings"></div>
+        </div>
+      </section>
+
+      <section aria-labelledby="notes-heading">
+        <h2 id="notes-heading">Follow-up notes</h2>
+        <p class="meta-line">Notes stay in this browser. Download them as Markdown. Nothing is sent to NYC.</p>
+        <button type="button" id="download-notes" class="secondary">Download saved notes</button>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <p>Data: <a href="https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2010-to-Present/erm2-nwe9">NYC 311 Service Requests (erm2-nwe9)</a>. Snapshot date: <span id="data-snapshot-date">loading</span>.</p>
+      <p>Since 2025-12-01, Plumbing split example: <span id="verify-plumbing"></span> (recomputed from open data).</p>
+      <ul>
+        <li><a href="https://which-desk-hpd.pages.dev/">HPD desk</a></li>
+        <li><a href="https://which-desk-dob.pages.dev/">DOB desk</a></li>
+        <li><a href="https://which-desk-records.pages.dev/">Tenant records desk (demo)</a></li>
+        <li><a href="https://github.com/BriefFactory/which-desk">Source (MIT)</a></li>
+      </ul>
+      <p>Built by Brief Factory.</p>
+    </footer>
+  </body>
+</html>

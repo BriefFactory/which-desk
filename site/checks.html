@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'self'">
+    <title>Interop checks · Which Desk</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="js/checks-app.mjs"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <h1><a href="index.html">Which Desk</a></h1>
+      <p class="tagline">Spec section 6 failure cases (local fixtures).</p>
+    </header>
+    <main>
+      <p id="checks-boot" class="meta-line"></p>
+      <section aria-labelledby="fail-heading">
+        <h2 id="fail-heading">Failure cases</h2>
+        <p class="meta-line">Each button runs one check and prints the runtime error below it.</p>
+        <button type="button" id="btn-invalid">Invalid network</button>
+        <pre id="err-invalid" class="error-box" aria-live="polite"></pre>
+        <button type="button" id="btn-cycle">Composition cycle</button>
+        <pre id="err-cycle" class="error-box" aria-live="polite"></pre>
+        <button type="button" id="btn-budget">Over-budget request</button>
+        <pre id="err-budget" class="error-box" aria-live="polite"></pre>
+        <button type="button" id="btn-denied">Denied origin</button>
+        <pre id="err-denied" class="error-box" aria-live="polite"></pre>
+      </section>
+      <section aria-labelledby="log-heading">
+        <h2 id="log-heading">What crossed sites</h2>
+        <p class="meta-line">Outbound peer calls from the main assistant log here. No key is sent to partners.</p>
+        <button type="button" id="btn-refresh-log" class="secondary">Refresh log</button>
+        <table class="data" aria-label="Peer log">
+          <thead><tr><th>Time</th><th>Dir</th><th>Origin</th><th>Request</th><th>Consent</th><th>Key sent</th></tr></thead>
+          <tbody id="peer-log"></tbody>
+        </table>
+      </section>
+    </main>
+    <div id="agent-app-hidden" hidden></div>
+  </body>
+</html>

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://data.cityofnewyork.us https://api.otari.ai; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'self'">
+  <title>DOB desk</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <h1>DOB desk</h1>
+    <p class="tagline">Built by Brief Factory from public NYC 311 data. Not an NYC agency site.</p>
+  </header>
+  <main>
+    <section id="assistant" class="assistant">
+      <h2>Ask this desk</h2>
+      <p class="assistant-note">Your messages go to the LLM provider you choose below.</p>
+      <p id="assistant-status" role="status">Connecting…</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div data-ns-slot="chat"></div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,75 @@
+{
+  "brand": "HPD desk Assistant",
+  "networks": [
+    {
+      "name": "hpd_desk",
+      "front_man": "hpd_agent",
+      "hocon": "./hpd_desk.network.json",
+      "description": "Unofficial HPD desk desk from NYC 311 public data.",
+      "tags": [
+        "agentified-website",
+        "nyc-311"
+      ],
+      "sample_queries": [
+        "How many plumbing drainage requests did HPD take in Brooklyn?",
+        "What did HPD close asbestos requests as recently?",
+        "Can you file a complaint for me?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "No outbound peers."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "hpd_desk",
+    "front_man": "hpd_agent",
+    "available": false,
+    "reason": "Static bundle."
+  },
+  "theme": {
+    "primary": "#1e3a5f"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "hpd_desk",
+        "front_man": "hpd_agent",
+        "aliases": [
+          "hpd_desk",
+          "hpd_agent"
+        ],
+        "url": "hpd_desk"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "agency_slice"
+    ]
+  }
+}
